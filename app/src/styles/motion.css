@@ -203,6 +203,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .welcome .face,
+  .spinner,
   .deco-star,
   .donut .arc,
   .check input:checked + .check-box .icon {

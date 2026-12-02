@@ -42,10 +42,13 @@ export function useJob() {
   const [progress, setProgress] = useState<ScanProgress | null>(null);
   const [phase, setPhase] = useState<JobPhase | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** El último trabajo terminó bien (ni error ni cancelado). */
+  const [ok, setOk] = useState(false);
 
   const run = useCallback(async <T>(work: () => Promise<T>): Promise<T | null> => {
     setBusy(true);
     setError(null);
+    setOk(false);
     const stops = await Promise.all([
       api.onScanProgress((p) => {
         setPhase("scan");
@@ -57,7 +60,9 @@ export function useJob() {
       }),
     ]).catch(() => []);
     try {
-      return await work();
+      const result = await work();
+      setOk(true);
+      return result;
     } catch (e) {
       if (!isCancelled(e)) setError(String(e));
       return null;
@@ -69,7 +74,7 @@ export function useJob() {
     }
   }, []);
 
-  return { busy, progress, phase, error, setError, run };
+  return { busy, progress, phase, error, setError, ok, run };
 }
 
 /** Abre el Explorador en la ruta; si falla, informa con `onError`. */

@@ -1,7 +1,8 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import mascot from "../assets/images/mascot-cleanup.png";
 import { Icon, type IconName } from "./Icon";
+import { ItsukiLoader } from "./ItsukiLoader";
 
 /** Título de sección con su descripción y la barra de acciones. */
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle: string; children?: ReactNode }) {
@@ -192,14 +193,55 @@ export function EmptyState({ title, text, children }: { title: string; text: str
   );
 }
 
-/** Trabajo en curso con su progreso y, si se puede, el botón de cancelar. */
-export function BusyState({ title, detail, onCancel }: { title: string; detail?: string; onCancel?: () => void }) {
+type BusyPhase = "off" | "busy" | "exit" | "fade";
+
+/**
+ * Trabajo en curso con su progreso y, si se puede, el botón de cancelar.
+ * Se deja siempre montado y se controla con `active`. Si el trabajo acaba bien
+ * (`success`), Itsuki termina de masticar y sonríe encima de los resultados
+ * antes de desvanecerse; si se cancela o falla, desaparece al momento.
+ */
+export function BusyState({
+  active,
+  success,
+  title,
+  detail,
+  onCancel,
+}: {
+  active: boolean;
+  success: boolean;
+  title: string;
+  detail?: string;
+  onCancel?: () => void;
+}) {
+  const [phase, setPhase] = useState<BusyPhase>(active ? "busy" : "off");
+  const [round, setRound] = useState(0);
+  const [wasActive, setWasActive] = useState(active);
+
+  if (active !== wasActive) {
+    setWasActive(active);
+    if (active) {
+      setPhase("busy");
+      setRound((r) => r + 1); // otro trabajo: Itsuki empieza a masticar de nuevo
+    } else {
+      setPhase(success ? "exit" : "off");
+    }
+  }
+
+  useEffect(() => {
+    if (phase !== "fade") return;
+    const timer = window.setTimeout(() => setPhase("off"), 320);
+    return () => clearTimeout(timer);
+  }, [phase]);
+
+  if (phase === "off") return null;
+  const busy = phase === "busy";
   return (
-    <div className="state" role="status" aria-live="polite">
-      <span className="spinner big" aria-hidden="true" />
-      <h2>{title}</h2>
-      {detail && <p>{detail}</p>}
-      {onCancel && (
+    <div className={`state busy-state${busy ? "" : " exiting"}${phase === "fade" ? " fade" : ""}`} role="status" aria-live="polite">
+      <ItsukiLoader key={round} done={!busy} onFinished={() => setPhase((p) => (p === "exit" ? "fade" : p))} />
+      <h2>{busy ? title : "¡Listo!"}</h2>
+      {busy && detail && <p>{detail}</p>}
+      {busy && onCancel && (
         <button type="button" className="btn btn-outline btn-sm" onClick={onCancel}>
           Cancelar
         </button>

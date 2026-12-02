@@ -124,9 +124,7 @@
 }
 
 .busy-strip .spinner {
-  width: 1.4rem;
-  height: 1.4rem;
-  border-width: 0.18rem;
+  --size: 1.9rem;
 }
 
 .busy-strip .link {
@@ -638,12 +636,29 @@
   margin-top: 0.4rem;
 }
 
-.spinner.big {
-  width: 3.2rem;
-  height: 3.2rem;
-  border-width: 0.3rem;
-  border-color: rgba(255, 120, 136, 0.25);
-  border-top-color: var(--coral);
+/* Pantalla de carga: Itsuki (ItsukiLoader) con la máquina de estados. */
+.page-card {
+  position: relative;
+}
+
+.itsuki-loader {
+  width: 12rem;
+  height: 12rem;
+  background-repeat: no-repeat;
+}
+
+/* Al terminar bien se queda encima de los resultados hasta que sonríe. */
+.busy-state.exiting {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  background: var(--surface);
+  transition: opacity 0.3s var(--ease);
+}
+
+.busy-state.fade {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .state-icon {

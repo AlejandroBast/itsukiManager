@@ -330,13 +330,22 @@ img {
   height: 1.1rem;
 }
 
+/* Indicador pequeño (botones, barras): Itsuki masticando en bucle, 40 cuadros a 24 FPS. */
 .spinner {
-  width: 1.4rem;
-  height: 1.4rem;
-  border: 0.2rem solid rgba(255, 255, 255, 0.35);
-  border-top-color: #fff;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  --size: 1.7rem;
+  display: inline-block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  margin: -0.15rem 0;
+  background: url("../assets/images/itsuki/chewing-small.webp") 0 0 / calc(var(--size) * 40) 100% no-repeat;
+  animation: chew 1.6667s steps(40) infinite;
+}
+
+@keyframes chew {
+  to {
+    background-position-x: calc(var(--size) * -40);
+  }
 }
 
 .skeleton {
@@ -344,12 +353,6 @@ img {
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.11) 50%, rgba(255, 255, 255, 0.05) 100%);
   background-size: 200% 100%;
   animation: shimmer 1.4s ease-in-out infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 @keyframes shimmer {

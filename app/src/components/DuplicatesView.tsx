@@ -60,7 +60,7 @@ export function DuplicatesView({ drives, defaultScope, defaultMin, onChanged }: 
   const [data, setData] = useState<DupView | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const { busy, progress, phase, error, setError, run } = useJob();
+  const { busy, progress, phase, error, setError, ok, run } = useJob();
 
   const search = async () => {
     setNotice(null);
@@ -131,13 +131,13 @@ export function DuplicatesView({ drives, defaultScope, defaultMin, onChanged }: 
           </Alert>
         )}
 
-        {busy && (
-          <BusyState
-            title={phase === "dupes" ? "Comparando el contenido…" : `Leyendo ${scopeLabel}…`}
-            detail={progressText()}
-            onCancel={() => void api.cancelJob()}
-          />
-        )}
+        <BusyState
+          active={busy}
+          success={ok}
+          title={phase === "dupes" ? "Comparando el contenido…" : `Leyendo ${scopeLabel}…`}
+          detail={progressText()}
+          onCancel={() => void api.cancelJob()}
+        />
         {!busy && !data && (
           <EmptyState
             title="Busca archivos repetidos"
