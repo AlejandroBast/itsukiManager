@@ -644,7 +644,6 @@
 .itsuki-loader {
   width: 12rem;
   height: 12rem;
-  background-repeat: no-repeat;
 }
 
 /* Al terminar bien se queda encima de los resultados hasta que sonríe. */
@@ -654,6 +653,10 @@
   inset: 0;
   background: var(--surface);
   transition: opacity 0.3s var(--ease);
+}
+
+.busy-state.exiting .keep-space {
+  visibility: hidden;
 }
 
 .busy-state.fade {
