@@ -10,26 +10,32 @@ import smileUrl from "../assets/images/itsuki/smile.webp";
  * acaba el ciclo en curso, pasa a `finish_chewing` y `smile`, y se queda en el
  * último cuadro. Los cuadros salen del tiempo transcurrido (no de temporizadores),
  * así que si el navegador salta alguno, los límites de ciclo se respetan igual.
+ *
+ * Se dibuja en un canvas con las hojas ya decodificadas: cambiar el
+ * `background-image` de una hoja a otra hacía que Chromium la decodificara de
+ * forma asíncrona y pintara un cuadro vacío (parpadeo) en cada cambio de estado.
  */
 
 type State = "chewing" | "blink" | "finish_chewing" | "smile";
 
 const FRAME_MS = 1000 / 24;
 const COLS = 8; // columnas de cada hoja (scripts/itsuki_sprites.py)
-const SHEETS: Record<State, { url: string; count: number }> = {
-  chewing: { url: chewingUrl, count: 40 },
-  blink: { url: blinkUrl, count: 29 },
-  finish_chewing: { url: finishUrl, count: 32 },
-  smile: { url: smileUrl, count: 31 },
+const CELL = 256; // lado de cada cuadro en la hoja, en píxeles
+const SHEETS: Record<State, { img: HTMLImageElement; count: number }> = {
+  chewing: { img: sheet(chewingUrl), count: 40 },
+  blink: { img: sheet(blinkUrl), count: 29 },
+  finish_chewing: { img: sheet(finishUrl), count: 32 },
+  smile: { img: sheet(smileUrl), count: 31 },
 };
 /** Tras la sonrisa, cuánto se mantiene antes de avisar de que ha terminado. */
 const SMILE_HOLD_MS = 450;
 
-// Precarga: al abrir la app las hojas ya están decodificadas cuando hacen falta.
-for (const { url } of Object.values(SHEETS)) {
+/** Precarga al abrir la app: las hojas ya están decodificadas cuando hacen falta. */
+function sheet(url: string): HTMLImageElement {
   const img = new Image();
   img.src = url;
   void img.decode().catch(() => undefined);
+  return img;
 }
 
 function reducedMotion(): boolean {
@@ -41,18 +47,26 @@ function nextBlink(): number {
   return 2 + Math.floor(Math.random() * 3);
 }
 
-function paint(el: HTMLElement, state: State, frame: number) {
-  const { url, count } = SHEETS[state];
-  const rows = Math.ceil(count / COLS);
-  const col = frame % COLS;
-  const row = Math.floor(frame / COLS);
-  el.style.backgroundImage = `url(${url})`;
-  el.style.backgroundSize = `${COLS * 100}% ${rows * 100}%`;
-  el.style.backgroundPosition = `${(col / (COLS - 1)) * 100}% ${rows > 1 ? (row / (rows - 1)) * 100 : 0}%`;
+/** Dibuja el cuadro; devuelve false si la hoja aún no ha cargado (se reintenta en el siguiente). */
+function paint(canvas: HTMLCanvasElement, state: State, frame: number): boolean {
+  const { img } = SHEETS[state];
+  const ctx = canvas.getContext("2d");
+  if (!ctx || !img.complete || img.naturalWidth === 0) return false;
+  // Resolución real del canvas = tamaño en pantalla × escala de Windows.
+  const side = Math.max(1, Math.round(canvas.clientWidth * window.devicePixelRatio));
+  if (canvas.width !== side || canvas.height !== side) {
+    canvas.width = side;
+    canvas.height = side;
+  }
+  ctx.imageSmoothingQuality = "high";
+  ctx.clearRect(0, 0, side, side);
+  ctx.drawImage(img, (frame % COLS) * CELL, Math.floor(frame / COLS) * CELL, CELL, CELL, 0, 0, side, side);
+  canvas.dataset.frame = `${state}:${frame}`; // para depurar
+  return true;
 }
 
 export function ItsukiLoader({ done, onFinished }: { done: boolean; onFinished?: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLCanvasElement>(null);
   const doneRef = useRef(done);
   const finishedRef = useRef(onFinished);
   doneRef.current = done;
@@ -79,7 +93,9 @@ export function ItsukiLoader({ done, onFinished }: { done: boolean; onFinished?:
     }
 
     let state: State = "chewing";
-    let start = performance.now();
+    // El reloj arranca en el primer cuadro: la marca de tiempo de requestAnimationFrame
+    // puede ser anterior a performance.now() del efecto y daría el cuadro -1 (vacío).
+    let start = -1;
     let first = 0; // primer cuadro del estado (1 si se omite el duplicado de la unión)
     let untilBlink = nextBlink();
     let finishedAt = 0;
@@ -93,6 +109,7 @@ export function ItsukiLoader({ done, onFinished }: { done: boolean; onFinished?:
     };
 
     const tick = (now: number) => {
+      if (start < 0) start = now;
       // Recorre todos los límites de ciclo vencidos aunque se hayan saltado cuadros.
       for (;;) {
         const count = SHEETS[state].count - first;
@@ -112,12 +129,9 @@ export function ItsukiLoader({ done, onFinished }: { done: boolean; onFinished?:
       }
 
       const count = SHEETS[state].count;
-      const frame = Math.min(count - 1, first + Math.floor((now - start) / FRAME_MS));
+      const frame = Math.min(count - 1, first + Math.max(0, Math.floor((now - start) / FRAME_MS)));
       const key = `${state}:${frame}`;
-      if (key !== shown) {
-        paint(el, state, frame);
-        shown = key;
-      }
+      if (key !== shown && paint(el, state, frame)) shown = key;
 
       if (state === "smile" && frame === count - 1) {
         if (!finishedAt) finishedAt = now;
@@ -134,5 +148,5 @@ export function ItsukiLoader({ done, onFinished }: { done: boolean; onFinished?:
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  return <div ref={ref} className="itsuki-loader" aria-hidden="true" />;
+  return <canvas ref={ref} className="itsuki-loader" aria-hidden="true" />;
 }

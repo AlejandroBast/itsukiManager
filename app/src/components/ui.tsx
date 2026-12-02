@@ -240,9 +240,14 @@ export function BusyState({
     <div className={`state busy-state${busy ? "" : " exiting"}${phase === "fade" ? " fade" : ""}`} role="status" aria-live="polite">
       <ItsukiLoader key={round} done={!busy} onFinished={() => setPhase((p) => (p === "exit" ? "fade" : p))} />
       <h2>{busy ? title : "¡Listo!"}</h2>
-      {busy && detail && <p>{detail}</p>}
-      {busy && onCancel && (
-        <button type="button" className="btn btn-outline btn-sm" onClick={onCancel}>
+      {/* Al terminar, el detalle y Cancelar solo se ocultan: si se quitaran, Itsuki bajaría de golpe. */}
+      {detail && (
+        <p className="keep-space" aria-hidden={!busy}>
+          {detail}
+        </p>
+      )}
+      {onCancel && (
+        <button type="button" className="btn btn-outline btn-sm keep-space" onClick={onCancel} disabled={!busy} tabIndex={busy ? 0 : -1} aria-hidden={!busy}>
           Cancelar
         </button>
       )}
