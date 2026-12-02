@@ -25,7 +25,7 @@ export function LargeFilesView({ drives, systemRoot, onChanged }: Props) {
   const [data, setData] = useState<FilesView | null>(null);
   const [confirm, setConfirm] = useState<FileItem | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const { busy, progress, error, setError, run } = useJob();
+  const { busy, progress, error, setError, ok, run } = useJob();
 
   const load = useCallback(
     async (r: string, t: string, refresh: boolean) => {
@@ -120,13 +120,13 @@ export function LargeFilesView({ drives, systemRoot, onChanged }: Props) {
           </Alert>
         )}
 
-        {!data && busy && (
-          <BusyState
-            title={`Analizando ${driveLabel(root)}…`}
-            detail={progress ? `${formatCount(progress.files)} archivos · ${formatSize(progress.bytes)}` : "Preparando el escaneo"}
-            onCancel={() => void api.cancelJob()}
-          />
-        )}
+        <BusyState
+          active={!data && busy}
+          success={ok}
+          title={`Analizando ${driveLabel(root)}…`}
+          detail={progress ? `${formatCount(progress.files)} archivos · ${formatSize(progress.bytes)}` : "Preparando el escaneo"}
+          onCancel={() => void api.cancelJob()}
+        />
         {!data && !busy && (
           <EmptyState title="Busca los archivos más grandes" text="Elige la unidad y pulsa el botón para listar los archivos que más ocupan.">
             <button type="button" className="btn btn-primary btn-md" onClick={() => void load(root, top, false)}>

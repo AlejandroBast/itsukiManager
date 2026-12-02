@@ -49,7 +49,7 @@ export function AnalyzeView({ drives, systemRoot, onChanged }: Props) {
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [confirm, setConfirm] = useState<FolderItem | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const { busy, progress, error, setError, run } = useJob();
+  const { busy, progress, error, setError, ok, run } = useJob();
 
   const load = useCallback(
     async (r: string, m: string, refresh: boolean) => {
@@ -209,13 +209,13 @@ export function AnalyzeView({ drives, systemRoot, onChanged }: Props) {
           </Alert>
         )}
 
-        {!data && busy && (
-          <BusyState
-            title={`Analizando ${driveLabel(root)}…`}
-            detail={progress ? `${formatCount(progress.files)} archivos · ${formatSize(progress.bytes)}` : "Preparando el escaneo"}
-            onCancel={() => void api.cancelJob()}
-          />
-        )}
+        <BusyState
+          active={!data && busy}
+          success={ok}
+          title={`Analizando ${driveLabel(root)}…`}
+          detail={progress ? `${formatCount(progress.files)} archivos · ${formatSize(progress.bytes)}` : "Preparando el escaneo"}
+          onCancel={() => void api.cancelJob()}
+        />
         {!data && !busy && (
           <EmptyState title="Analiza una unidad" text="Elige la unidad y pulsa el botón para ver qué carpetas ocupan más espacio.">
             <button type="button" className="btn btn-primary btn-md" onClick={() => void load(root, min, false)}>

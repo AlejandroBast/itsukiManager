@@ -36,8 +36,9 @@ export function CleanupView(props: { defaultToRecycle: boolean; defaultIncludeOp
   useEffect(() => setIncludeOpen(defaultIncludeOpen), [defaultIncludeOpen]);
   const [confirm, setConfirm] = useState(false);
   const [cleaning, setCleaning] = useState<CleanProgress | null>(null);
+  const [cleanOk, setCleanOk] = useState(false);
   const [result, setResult] = useState<CleanResult | null>(null);
-  const { busy, progress, error, setError, run } = useJob();
+  const { busy, progress, error, setError, ok, run } = useJob();
 
   const load = useCallback(
     async (refresh: boolean) => {
@@ -82,11 +83,13 @@ export function CleanupView(props: { defaultToRecycle: boolean; defaultIncludeOp
   const clean = async () => {
     setConfirm(false);
     const ids = chosen.map((i) => i.id);
+    setCleanOk(false);
     setCleaning({ done: 0, total: ids.length, bytes: 0 });
     const stop = await api.onCleanProgress(setCleaning).catch(() => null);
     try {
       const r = await api.junkClean(ids, toRecycle, includeOpen);
       setResult(r);
+      setCleanOk(true);
       setData(null);
       setSelected(new Set());
       onChanged();
@@ -124,19 +127,19 @@ export function CleanupView(props: { defaultToRecycle: boolean; defaultIncludeOp
           </Alert>
         )}
 
-        {cleaning && (
-          <BusyState
-            title="Limpiando…"
-            detail={`${formatCount(cleaning.done)} de ${formatCount(cleaning.total)} ubicaciones · ${formatSize(cleaning.bytes)} liberados`}
-          />
-        )}
-        {!cleaning && busy && (
-          <BusyState
-            title="Buscando basura en la unidad…"
-            detail={progress ? `${formatCount(progress.files)} archivos revisados` : "Preparando el análisis"}
-            onCancel={() => void api.cancelJob()}
-          />
-        )}
+        <BusyState
+          active={Boolean(cleaning)}
+          success={cleanOk}
+          title="Limpiando…"
+          detail={cleaning ? `${formatCount(cleaning.done)} de ${formatCount(cleaning.total)} ubicaciones · ${formatSize(cleaning.bytes)} liberados` : undefined}
+        />
+        <BusyState
+          active={!cleaning && busy}
+          success={ok}
+          title="Buscando basura en la unidad…"
+          detail={progress ? `${formatCount(progress.files)} archivos revisados` : "Preparando el análisis"}
+          onCancel={() => void api.cancelJob()}
+        />
 
         {!cleaning && !busy && result && (
           <div className="state">
