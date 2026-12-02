@@ -7,6 +7,7 @@
 mod cleanup;
 mod duplicates;
 mod explore;
+mod health;
 mod home;
 mod monitor;
 mod settings;
@@ -109,6 +110,7 @@ pub fn run() {
             explore::large_files,
             explore::reveal_path,
             explore::recycle_paths,
+            health::disk_health,
             duplicates::find_dupes,
             cleanup::junk_scan,
             cleanup::junk_clean,
