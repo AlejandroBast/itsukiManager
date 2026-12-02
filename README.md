@@ -39,6 +39,9 @@ Requiere Windows 10 u 11 de 64 bits.
 - **Historial y crecimiento**: guarda fotos de cada escaneo y muestra qué carpetas
   crecieron o se redujeron desde la anterior.
 - **Avisos**: unidades casi llenas y a qué ritmo se llenan (`se llena en ~20 días`).
+- **Salud del disco (SMART)**: temperatura, desgaste y vida restante de los SSD NVMe, sectores
+  reasignados y pendientes de los discos SATA, horas encendido y la predicción de fallo del propio
+  disco. Se lee sin permisos de administrador.
 - **Papelera segura**: `papelera` nunca borra de forma permanente y rechaza rutas
   críticas (raíz de la unidad, Windows, Archivos de programa, carpetas personales completas…).
 - **Exportación** a CSV (separado por `;`, se abre directo en Excel en español) y JSON.
@@ -100,6 +103,26 @@ El ritmo de llenado se calcula con las fotos del historial de los últimos 30 d�
 (cualquier escaneo de esa unidad sirve). Si hay algún aviso termina con código de
 salida 1, para usarlo en scripts. Las notificaciones automáticas llegarán con la
 interfaz gráfica (icono en la bandeja del sistema).
+
+## Salud del disco
+
+`itsuki salud` muestra el estado de cada disco físico (`--detalle` añade todos los atributos
+SMART o el registro de salud NVMe completo; `--json archivo.json` lo guarda). Todo se lee sin
+permisos de administrador:
+
+- **NVMe**: el registro de salud del disco (aviso crítico, temperatura, reserva, vida usada,
+  datos leídos y escritos, horas encendido, errores).
+- **SATA**: la tabla SMART y la predicción de fallo que Windows obtiene del propio disco, y la
+  temperatura actual y máxima de su registro SCT.
+- **USB, RAID y discos virtuales** no suelen informar de su salud: aparecen como «Sin datos».
+
+| Estado | Cuándo |
+|---|---|
+| **Mal** | El disco prevé un fallo, la reserva NVMe está por debajo del mínimo, la vida estimada se agotó o el disco informa de fiabilidad degradada o solo lectura |
+| **Atención** | Hay sectores reasignados, pendientes o ilegibles, errores de datos NVMe, poca reserva, vida usada de 90 % o más, o temperatura alta (55 °C en HDD, 70 °C en SSD) |
+| **Bien** | Ninguno de los anteriores |
+
+Si algún disco no está «Bien», termina con código de salida 1.
 
 ## Motores de escaneo
 | Motor | Cuándo se usa | Cómo funciona |
@@ -170,6 +193,7 @@ itsuki crecimiento                       # guarda una foto y muestra qué creci�
 itsuki crecimiento --desde 7d           # comparado con hace una semana
 itsuki historial                         # fotos guardadas (historial borrar 3)
 itsuki avisos                            # unidades casi llenas y tendencia
+itsuki salud                             # salud SMART de los discos (--detalle)
 ```
 
 Para el motor MFT, abre la terminal como administrador: `itsuki` lo usa solo al
@@ -206,6 +230,8 @@ npm run tauri build    # genera el instalador (NSIS)
     sola copia (la más antigua).
   - **Limpieza**: temporales y cachés por categoría y nivel de seguridad; lo seguro viene marcado.
     Las cachés de apps abiertas y lo que necesita administrador se saltan.
+  - **Salud del disco**: estado SMART de cada disco con sus datos clave y la tabla completa de
+    atributos. En Inicio, la tarjeta del disco lleva una insignia con su estado que lleva aquí.
   - **Configuración**: motor de escaneo y enlaces duros; en Limpieza, Papelera, apps abiertas y
     antigüedad mínima de los temporales; en Duplicados, dónde buscar y tamaño mínimo. Se guarda
     al momento en `ajustes.json`, en la misma carpeta que el historial.
@@ -215,7 +241,8 @@ npm run tauri build    # genera el instalador (NSIS)
   Abrir y Salir). Si se abre otra vez, se muestra la ventana que ya existe. Mientras está
   abierta guarda una foto diaria de la unidad del sistema en el historial y revisa cada hora
   el espacio: avisa con una notificación de Windows cuando una unidad pasa a «Aviso» o
-  «Crítico» (los mismos umbrales que `itsuki avisos`).
+  «Crítico» (los mismos umbrales que `itsuki avisos`) o cuando un disco pasa a «Atención» o
+  «Mal» (los de `itsuki salud`).
 - Se actualiza sola: comprueba al abrir y una vez al día si hay una versión nueva en GitHub y, desde
   Acerca de, se instala con un clic (se verifica su SHA-256). La portable reemplaza sus propios
   archivos; la instalada ejecuta el instalador en silencio. En los dos casos se reinicia sola.
@@ -247,7 +274,7 @@ permisos se omite.
 
 | Carpeta | Contenido |
 |---|---|
-| `crates/itsuki-core` | Núcleo reutilizable: escaneo (`scan`, con los motores `mft`, `native` y `portable`), árbol (`tree`), consultas (`query`), tipos (`types`), limpieza (`clean`), duplicados (`dupes`), historial (`history`), avisos (`alerts`), acciones seguras (`actions`), sistema (`system`) |
+| `crates/itsuki-core` | Núcleo reutilizable: escaneo (`scan`, con los motores `mft`, `native` y `portable`), árbol (`tree`), consultas (`query`), tipos (`types`), limpieza (`clean`), duplicados (`dupes`), historial (`history`), avisos (`alerts`), salud SMART (`health`), acciones seguras (`actions`), sistema (`system`) |
 | `crates/itsuki-cli` | Programa de línea de comandos `itsuki` |
 | `app` | Interfaz de escritorio (React + TypeScript + Vite) y `app/src-tauri` (Tauri 2) |
 | `docs/ui` | Mockup de referencia de la interfaz |

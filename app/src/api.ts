@@ -205,6 +205,55 @@ export interface UpdateProgress {
 }
 
 /** Error que devuelve el núcleo cuando el usuario cancela. */
+export type HealthLevel = "Unknown" | "Good" | "Caution" | "Bad";
+
+export interface SmartAttribute {
+  id: number;
+  name: string;
+  value: number;
+  worst: number;
+  raw: number;
+  display: string;
+}
+
+export interface NvmeLog {
+  criticalWarning: number;
+  temperature: number;
+  availableSpare: number;
+  spareThreshold: number;
+  percentageUsed: number;
+  bytesRead: number;
+  bytesWritten: number;
+  powerCycles: number;
+  powerOnHours: number;
+  unsafeShutdowns: number;
+  mediaErrors: number;
+  errorLogEntries: number;
+  warningTempMinutes: number;
+  criticalTempMinutes: number;
+}
+
+/** Salud SMART de un disco físico. */
+export interface DiskHealth {
+  number: number;
+  model: string;
+  firmware: string;
+  bus: string;
+  media: "Ssd" | "Hdd" | "Unknown";
+  size: number;
+  /** Letras de sus unidades: "C:", "D:". */
+  volumes: string[];
+  level: HealthLevel;
+  reasons: string[];
+  temperature: number | null;
+  temperatureMax: number | null;
+  powerOnHours: number | null;
+  powerCycles: number | null;
+  predictFailure: boolean | null;
+  nvme: NvmeLog | null;
+  attributes: SmartAttribute[];
+}
+
 export const CANCELLED = "cancelado";
 
 export function isCancelled(e: unknown): boolean {
@@ -226,6 +275,7 @@ export const api = {
   junkScan: (refresh: boolean) => invoke<JunkView>("junk_scan", { refresh }),
   junkClean: (ids: number[], toRecycleBin: boolean, includeOpen: boolean) =>
     invoke<CleanResult>("junk_clean", { ids, toRecycleBin, includeOpen }),
+  diskHealth: () => invoke<DiskHealth[]>("disk_health"),
   revealPath: (path: string) => invoke<void>("reveal_path", { path }),
   recyclePaths: (paths: string[]) => invoke<void>("recycle_paths", { paths }),
   cancelJob: () => invoke<void>("cancel_job"),

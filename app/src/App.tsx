@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, isCancelled, type DiskInfo, type HomeSummary, type Settings } from "./api";
+import { api, isCancelled, type DiskHealth, type DiskInfo, type HomeSummary, type Settings } from "./api";
 import { AboutView } from "./components/AboutView";
 import { AnalyzeView } from "./components/AnalyzeView";
 import { CleanupBanner } from "./components/CleanupBanner";
@@ -7,6 +7,7 @@ import { CleanupView } from "./components/CleanupView";
 import { DiskCard } from "./components/DiskCard";
 import { DuplicatesView } from "./components/DuplicatesView";
 import { FoldersCard } from "./components/FoldersCard";
+import { HealthView } from "./components/HealthView";
 import { LargeFilesView } from "./components/LargeFilesView";
 import { DEFAULT_SETTINGS, SettingsView } from "./components/SettingsView";
 import { Sidebar, type Section } from "./components/Sidebar";
@@ -27,11 +28,35 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [health, setHealth] = useState<DiskHealth[] | null>(null);
+  const [healthLoading, setHealthLoading] = useState(false);
+  const [healthError, setHealthError] = useState<string | null>(null);
 
-  const go = useCallback((s: Section) => {
-    setSection(s);
-    setVisited((prev) => (prev.has(s) ? prev : new Set(prev).add(s)));
+  // La lectura SMART tarda milisegundos: se repite al entrar en la sección.
+  const readHealth = useCallback(() => {
+    setHealthLoading(true);
+    setHealthError(null);
+    api
+      .diskHealth()
+      .then(
+        (disks) => {
+          // El disco del sistema primero; el resto, por número.
+          const system = (d: DiskHealth) => (d.volumes.some((v) => v.toUpperCase() === "C:") ? 0 : 1);
+          setHealth([...disks].sort((a, b) => system(a) - system(b) || a.number - b.number));
+        },
+        (e) => setHealthError(String(e)),
+      )
+      .finally(() => setHealthLoading(false));
   }, []);
+
+  const go = useCallback(
+    (s: Section) => {
+      setSection(s);
+      setVisited((prev) => (prev.has(s) ? prev : new Set(prev).add(s)));
+      if (s === "salud") readHealth();
+    },
+    [readHealth],
+  );
 
   const analyze = useCallback(async (refresh: boolean) => {
     setBusy(true);
@@ -66,8 +91,9 @@ export function App() {
     api.getSettings().then(setSettings, () => undefined);
     api.systemDisk().then(setDisk, (e) => setError(String(e)));
     api.listDrives().then(setDrives, () => setDrives([]));
+    readHealth();
     void analyze(false);
-  }, [analyze]);
+  }, [analyze, readHealth]);
 
   // Tras borrar o limpiar desde otra sección, el inicio se recalcula al volver.
   const markChanged = useCallback(() => {
@@ -83,6 +109,8 @@ export function App() {
   }, [section, homeStale, busy, analyze]);
 
   const systemRoot = disk?.root ?? "C:\\";
+  const systemLetter = systemRoot.slice(0, 2).toUpperCase();
+  const systemHealth = health?.find((d) => d.volumes.includes(systemLetter)) ?? null;
   const view = (s: Section) => ({ className: "view", hidden: section !== s });
 
   return (
@@ -93,7 +121,14 @@ export function App() {
         <div className="content">
           <div {...view("inicio")}>
             <WelcomeBanner />
-            <DiskCard disk={disk} busy={busy} scannedFiles={scannedFiles} onAnalyze={() => void analyze(true)} />
+            <DiskCard
+              disk={disk}
+              health={systemHealth?.level ?? null}
+              busy={busy}
+              scannedFiles={scannedFiles}
+              onAnalyze={() => void analyze(true)}
+              onHealth={() => go("salud")}
+            />
             <div className="cards">
               <UsageCard summary={summary} />
               <FoldersCard folders={summary?.folders ?? null} onSeeAll={() => go("analizar")} />
@@ -117,6 +152,17 @@ export function App() {
                 defaultScope={settings.dupesScope}
                 defaultMin={settings.dupesMin}
                 onChanged={markChanged}
+              />
+            </div>
+          )}
+          {visited.has("salud") && (
+            <div {...view("salud")}>
+              <HealthView
+                disks={health}
+                loading={healthLoading}
+                error={healthError}
+                onRefresh={readHealth}
+                onDismissError={() => setHealthError(null)}
               />
             </div>
           )}

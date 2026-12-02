@@ -2,6 +2,7 @@
 
 mod historial;
 mod limpieza;
+mod salud;
 mod ui;
 
 use std::borrow::Cow;
@@ -112,6 +113,8 @@ enum Command {
     Crecimiento(historial::CrecimientoArgs),
     /// Avisa de unidades casi llenas y de a qué ritmo se llenan
     Avisos(historial::AvisosArgs),
+    /// Salud de los discos (SMART): temperatura, desgaste, sectores dañados…
+    Salud(salud::SaludArgs),
 }
 
 #[derive(Args)]
@@ -223,6 +226,7 @@ fn main() -> ExitCode {
         Command::Historial(a) => ctx.historial(a),
         Command::Crecimiento(a) => ctx.crecimiento(a),
         Command::Avisos(a) => ctx.avisos(a),
+        Command::Salud(a) => ctx.salud(a),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

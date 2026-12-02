@@ -9,6 +9,7 @@
 //! - [`dupes`]: archivos duplicados.
 //! - [`history`]: historial de escaneos (SQLite) y crecimiento por carpeta.
 //! - [`alerts`]: avisos de disco lleno y ritmo de llenado.
+//! - [`health`]: salud de los discos (SMART y registro NVMe).
 //! - [`system`]: permisos y unidades.
 //! - [`format`]: tamaños, cantidades y fechas en español.
 
@@ -17,6 +18,7 @@ pub mod alerts;
 pub mod clean;
 pub mod dupes;
 pub mod format;
+pub mod health;
 pub mod history;
 pub mod query;
 pub mod scan;

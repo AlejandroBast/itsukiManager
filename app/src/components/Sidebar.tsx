@@ -3,13 +3,22 @@ import mascot from "../assets/images/mascot-sidebar.png";
 import watermark from "../assets/images/mascot-watermark.png";
 import { Icon, type IconName } from "./Icon";
 
-export type Section = "inicio" | "analizar" | "grandes" | "duplicados" | "limpieza" | "configuracion" | "acerca";
+export type Section =
+  | "inicio"
+  | "analizar"
+  | "grandes"
+  | "duplicados"
+  | "salud"
+  | "limpieza"
+  | "configuracion"
+  | "acerca";
 
 export const SECTIONS: { id: Section; label: string; icon: IconName }[] = [
   { id: "inicio", label: "Inicio", icon: "home" },
   { id: "analizar", label: "Analizar disco", icon: "search" },
   { id: "grandes", label: "Archivos grandes", icon: "layers" },
   { id: "duplicados", label: "Duplicados", icon: "files" },
+  { id: "salud", label: "Salud del disco", icon: "pulse" },
   { id: "limpieza", label: "Limpieza", icon: "trash" },
   { id: "configuracion", label: "Configuración", icon: "settings" },
   { id: "acerca", label: "Acerca de", icon: "info" },

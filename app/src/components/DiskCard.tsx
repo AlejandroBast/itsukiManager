@@ -1,17 +1,21 @@
-import type { DiskInfo } from "../api";
+import type { DiskInfo, HealthLevel } from "../api";
 import { formatCount, formatSize } from "../format";
 import { useCountUp } from "../hooks";
+import { HealthBadge } from "./HealthView";
 import { Icon } from "./Icon";
 
 interface Props {
   disk: DiskInfo | null;
+  /** Salud SMART del disco donde está la unidad (null mientras se lee). */
+  health: HealthLevel | null;
   busy: boolean;
   scannedFiles: number | null;
   onAnalyze: () => void;
+  onHealth: () => void;
 }
 
 /** Tarjeta de la unidad del sistema y botón "Analizar disco". */
-export function DiskCard({ disk, busy, scannedFiles, onAnalyze }: Props) {
+export function DiskCard({ disk, health, busy, scannedFiles, onAnalyze, onHealth }: Props) {
   const pct = disk && disk.total > 0 ? Math.round((disk.used / disk.total) * 100) : 0;
   const used = useCountUp(disk?.used ?? null);
   const shownPct = Math.round(useCountUp(disk ? pct : null));
@@ -23,7 +27,14 @@ export function DiskCard({ disk, busy, scannedFiles, onAnalyze }: Props) {
           <div className="disk-head">
             <div>
               <div className="disk-name">{disk ? disk.name : "Disco local"}</div>
-              <div className="disk-type">{disk ? `${disk.kind} · ${disk.filesystem}` : " "}</div>
+              <div className="disk-type">
+                {disk ? `${disk.kind} · ${disk.filesystem}` : " "}
+                {health && (
+                  <button type="button" className="health-pill" title="Ver la salud del disco" onClick={onHealth}>
+                    <HealthBadge level={health} prefix="Salud: " />
+                  </button>
+                )}
+              </div>
             </div>
             <div>
               <div className="disk-amount">

@@ -1,12 +1,14 @@
 //! Vigilancia en segundo plano mientras la app está abierta (también desde la
-//! bandeja): una foto diaria del historial de la unidad del sistema y una
-//! notificación cuando una unidad pasa a «Aviso» o «Crítico».
+//! bandeja): una foto diaria del historial de la unidad del sistema, una
+//! notificación cuando una unidad pasa a «Aviso» o «Crítico» y otra cuando la
+//! salud de un disco (SMART) empeora.
 
 use std::collections::HashMap;
 use std::time::Duration;
 
 use itsuki_core::alerts::{AlertRules, Level, volume_status};
 use itsuki_core::format::now_unix;
+use itsuki_core::health::{self, HealthLevel};
 use itsuki_core::history::{DEFAULT_MIN_FOLDER, History};
 use itsuki_core::system::{self, DriveKind};
 use tauri::{AppHandle, Manager};
@@ -24,6 +26,7 @@ pub fn start(app: AppHandle) {
     std::thread::spawn(move || {
         // Nivel anterior de cada unidad: solo se avisa cuando empeora.
         let mut levels: HashMap<String, Level> = HashMap::new();
+        let mut health_levels: HashMap<String, HealthLevel> = HashMap::new();
         std::thread::sleep(FIRST_CHECK);
         loop {
             if let Err(e) = daily_snapshot(&app) {
@@ -32,6 +35,7 @@ pub fn start(app: AppHandle) {
             if let Err(e) = check_alerts(&app, &mut levels) {
                 eprintln!("avisos: {e}");
             }
+            check_health(&app, &mut health_levels);
             std::thread::sleep(CHECK_EVERY);
         }
     });
@@ -79,4 +83,30 @@ fn check_alerts(app: &AppHandle, levels: &mut HashMap<String, Level>) -> Result<
         let _ = app.notification().builder().title(title).body(body).show();
     }
     Ok(())
+}
+
+/// Avisa cuando un disco pasa a «Atención» o «Mal» (la primera revisión también
+/// avisa si ya lo está: es algo que conviene saber aunque no haya cambiado).
+fn check_health(app: &AppHandle, levels: &mut HashMap<String, HealthLevel>) {
+    for d in health::disks() {
+        if d.level < HealthLevel::Caution {
+            levels.insert(d.model.clone(), d.level);
+            continue;
+        }
+        let before = levels.insert(d.model.clone(), d.level).unwrap_or(HealthLevel::Good);
+        if d.level <= before {
+            continue;
+        }
+        let name =
+            if d.volumes.is_empty() { d.model.clone() } else { format!("{} ({})", d.model, d.volumes.join(" ")) };
+        let title = match d.level {
+            HealthLevel::Bad => format!("El disco {name} está fallando"),
+            _ => format!("El disco {name} necesita atención"),
+        };
+        let mut body = d.reasons.join(" · ");
+        if d.level == HealthLevel::Bad {
+            body.push_str(". Haz una copia de seguridad cuanto antes.");
+        }
+        let _ = app.notification().builder().title(title).body(body).show();
+    }
 }
